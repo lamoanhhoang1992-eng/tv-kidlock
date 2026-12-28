@@ -1,3 +1,7 @@
+Gửi zalo cấy cho nét
+Chụp tử tế cấy
+Kính dâng
+Nhớ mua thêm sả
 name: Build TV KidLock APK
 
 on:
@@ -37,31 +41,37 @@ jobs:
 
       - name: Patch and Build Debug APK
         run: |
-          SETTINGS_FILE=$(find . -maxdepth 5 -name 'settings.gradle.kts' | head -n 1)
-          if [ -z "$SETTINGS_FILE" ]; then
+          SETTINGS_FILE=""
+          ZIP_FILE=$(find . -maxdepth 3 -iname '*kidlock*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
             ZIP_FILE=$(find . -maxdepth 3 -name '*.zip' | head -n 1)
-            if [ -n "$ZIP_FILE" ]; then
-              unzip -qo "$ZIP_FILE" -d _unzipped
-              SETTINGS_FILE=$(find _unzipped -maxdepth 5 -name 'settings.gradle.kts' | head -n 1)
+          fi
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Phat hien file nen: $ZIP_FILE -> Dang giai nen..."
+            rm -rf _unzipped && mkdir -p _unzipped
+            unzip -qo "$ZIP_FILE" -d _unzipped
+            SETTINGS_FILE=$(find _unzipped -maxdepth 5 -name 'settings.gradle.kts' | head -n 1)
+          fi
+          if [ -z "$SETTINGS_FILE" ]; then
+            MAIN_KT=$(find . -maxdepth 8 -name 'MainActivity.kt' | head -n 1)
+            if [ -n "$MAIN_KT" ]; then
+              SETTINGS_FILE=$(find . -maxdepth 5 -name 'settings.gradle.kts' | head -n 1)
             fi
           fi
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "LOI: Chua thay file settings.gradle.kts trong tab Code!"
+            echo "LOI: Chua tim thay du ma nguon (thieu file .zip hoac thu muc app/)"
             find . -maxdepth 3 -not -path '*/.git/*'
             exit 1
           fi
           PROJ_DIR=$(dirname "$SETTINGS_FILE")
           echo "Dang build trong thu muc: $PROJ_DIR"
           python3 - "$PROJ_DIR/app/src/main/java/com/tv/kidlock/MainActivity.kt" <<'PY'
-          import sys
+          import re, sys
           p = sys.argv[1]
           with open(p, 'r', encoding='utf-8') as f:
               s = f.read()
-          old = 'mục 2)"}\n" +\n                   "• Quyền theo dõi'
-          new = 'mục 2)"}\\n" +\n                   "• Quyền theo dõi'
-          if old in s:
-              s = s.replace(old, new)
-              print("Da tu dong sua loi xuong dong trong MainActivity.kt")
+          s, n = re.subn(r'(mục 2\)"\})\r?\n("\s*\+\r?\n\s*"• Quyền theo dõi)', r'\1\\n\2', s)
+          print(f"Da sua {n} loi xuong dong trong MainActivity.kt")
           s = s.replace('android.os.Process.myUid()', 'Process.myUid()').replace('Process.myUid()', 'android.os.Process.myUid()')
           with open(p, 'w', encoding='utf-8') as f:
               f.write(s)
