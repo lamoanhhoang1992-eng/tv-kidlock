@@ -29,26 +29,43 @@ jobs:
             export ANDROID_HOME=/usr/local/lib/android/sdk
           fi
           echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+          set +o pipefail
           if [ ! -d "$ANDROID_HOME/platforms/android-34" ]; then
             yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
           fi
 
-      - name: Build Debug APK
+      - name: Patch and Build Debug APK
         run: |
-          SETTINGS_FILE=$(find . -maxdepth 4 -name 'settings.gradle.kts' | head -n 1)
+          SETTINGS_FILE=$(find . -maxdepth 5 -name 'settings.gradle.kts' | head -n 1)
           if [ -z "$SETTINGS_FILE" ]; then
-            ZIP_FILE=$(find . -maxdepth 2 -name '*.zip' | head -n 1)
+            ZIP_FILE=$(find . -maxdepth 3 -name '*.zip' | head -n 1)
             if [ -n "$ZIP_FILE" ]; then
-              unzip -q "$ZIP_FILE" -d _unzipped
-              SETTINGS_FILE=$(find _unzipped -maxdepth 4 -name 'settings.gradle.kts' | head -n 1)
+              unzip -qo "$ZIP_FILE" -d _unzipped
+              SETTINGS_FILE=$(find _unzipped -maxdepth 5 -name 'settings.gradle.kts' | head -n 1)
             fi
           fi
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "LOI: Chua thay ma nguon trong tab Code! Hay upload thu muc tv-kidlock-android."
+            echo "LOI: Chua thay file settings.gradle.kts trong tab Code!"
+            find . -maxdepth 3 -not -path '*/.git/*'
             exit 1
           fi
           PROJ_DIR=$(dirname "$SETTINGS_FILE")
           echo "Dang build trong thu muc: $PROJ_DIR"
+          python3 - "$PROJ_DIR/app/src/main/java/com/tv/kidlock/MainActivity.kt" <<'PY'
+          import sys
+          p = sys.argv[1]
+          with open(p, 'r', encoding='utf-8') as f:
+              s = f.read()
+          old = 'mục 2)"}\n" +\n                   "• Quyền theo dõi'
+          new = 'mục 2)"}\\n" +\n                   "• Quyền theo dõi'
+          if old in s:
+              s = s.replace(old, new)
+              print("Da tu dong sua loi xuong dong trong MainActivity.kt")
+          s = s.replace('android.os.Process.myUid()', 'Process.myUid()').replace('Process.myUid()', 'android.os.Process.myUid()')
+          with open(p, 'w', encoding='utf-8') as f:
+              f.write(s)
+          PY
           cd "$PROJ_DIR"
           gradle --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/app-debug.apk"
